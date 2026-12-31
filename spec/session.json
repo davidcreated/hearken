@@ -1,0 +1,115 @@
+{
+  "about": "Listening session rules. Each session starts from an idle machine with config and runs its steps in order. An event is one of: start [woken] [on-device]; spoken (the session's own speech finished); listening (the recogniser opened the microphone); partial <words>; final [<words>]; done (the recogniser stopped); failed <heard-nothing|busy|unavailable> [permanent]; timer <wake|restart|linger>, which fires the latest timer of that kind the session asked for; reply, reply-listen or reply-open <message> [| <say>]; cancel. effects lists every effect the step returns, in order: prepare; speak <text>; stop-speaking; start <online|on-device>; cancel-recognizer; chime; haptic; after <milliseconds> <timer>; handle <text>; release. state is idle, getting-ready, listening (either with ' retrying' once the recogniser has restarted), working <heard> or replied <message>. failures maps recogniser error codes to their kind; tone_hint says whether the 'speak after the tone' hint shows after that many commands.",
+  "config": {"greeting": "What would you like?", "cannotListen": "I can't listen right now."},
+  "sessions": [
+    {"name": "greets, chimes once the microphone opens, handles the command", "steps": [
+      {"event": "start", "effects": ["prepare", "speak What would you like?"], "state": "getting-ready"},
+      {"event": "listening", "effects": [], "state": "getting-ready"},
+      {"event": "spoken", "effects": ["start online"], "state": "getting-ready"},
+      {"event": "listening", "effects": ["haptic", "chime"], "state": "listening"},
+      {"event": "partial turn on", "effects": [], "state": "listening"},
+      {"event": "final turn on the kitchen lights", "effects": ["handle turn on the kitchen lights"], "state": "working turn on the kitchen lights"},
+      {"event": "done", "effects": [], "state": "working turn on the kitchen lights"},
+      {"event": "reply Kitchen lights are on | OK", "effects": ["speak OK"], "state": "replied Kitchen lights are on"},
+      {"event": "spoken", "effects": ["after 2500 linger"], "state": "replied Kitchen lights are on"},
+      {"event": "timer linger", "effects": ["release"], "state": "idle"}
+    ]},
+    {"name": "a wake phrase with the command in the same breath", "steps": [
+      {"event": "start woken", "effects": ["prepare", "start online"], "state": "getting-ready"},
+      {"event": "listening", "effects": ["haptic", "chime", "after 700 wake"], "state": "listening"},
+      {"event": "partial lights off", "effects": [], "state": "listening"},
+      {"event": "timer wake", "effects": [], "state": "listening"},
+      {"event": "done", "effects": ["handle lights off"], "state": "working lights off"}
+    ]},
+    {"name": "a silent wake phrase gets the greeting and a new chime", "steps": [
+      {"event": "start woken", "effects": ["prepare", "start online"], "state": "getting-ready"},
+      {"event": "listening", "effects": ["haptic", "chime", "after 700 wake"], "state": "listening"},
+      {"event": "timer wake", "effects": ["cancel-recognizer", "speak What would you like?"], "state": "getting-ready"},
+      {"event": "spoken", "effects": ["start online"], "state": "getting-ready"},
+      {"event": "listening", "effects": ["haptic", "chime"], "state": "listening"},
+      {"event": "done", "effects": ["after 300 restart"], "state": "getting-ready retrying"},
+      {"event": "timer restart", "effects": ["start online"], "state": "getting-ready retrying"},
+      {"event": "listening", "effects": [], "state": "listening retrying"}
+    ]},
+    {"name": "an empty final result after a wake phrase counts as silence", "steps": [
+      {"event": "start woken", "effects": ["prepare", "start online"], "state": "getting-ready"},
+      {"event": "listening", "effects": ["haptic", "chime", "after 700 wake"], "state": "listening"},
+      {"event": "final", "effects": ["cancel-recognizer", "speak What would you like?"], "state": "getting-ready"}
+    ]},
+    {"name": "errors back off until the microphone opens again", "steps": [
+      {"event": "start", "effects": ["prepare", "speak What would you like?"], "state": "getting-ready"},
+      {"event": "spoken", "effects": ["start online"], "state": "getting-ready"},
+      {"event": "listening", "effects": ["haptic", "chime"], "state": "listening"},
+      {"event": "failed busy", "effects": ["cancel-recognizer", "after 1000 restart"], "state": "getting-ready retrying"},
+      {"event": "failed busy", "effects": ["cancel-recognizer"], "state": "getting-ready retrying"},
+      {"event": "timer restart", "effects": ["start online"], "state": "getting-ready retrying"},
+      {"event": "failed busy", "effects": ["cancel-recognizer", "after 2000 restart"], "state": "getting-ready retrying"},
+      {"event": "timer restart", "effects": ["start online"], "state": "getting-ready retrying"},
+      {"event": "failed busy permanent", "effects": ["cancel-recognizer", "after 8000 restart"], "state": "getting-ready retrying"},
+      {"event": "timer restart", "effects": ["start online"], "state": "getting-ready retrying"},
+      {"event": "failed busy", "effects": ["cancel-recognizer", "after 8000 restart"], "state": "getting-ready retrying"},
+      {"event": "timer restart", "effects": ["start online"], "state": "getting-ready retrying"},
+      {"event": "listening", "effects": [], "state": "listening retrying"},
+      {"event": "failed heard-nothing", "effects": ["cancel-recognizer", "after 1000 restart"], "state": "getting-ready retrying"}
+    ]},
+    {"name": "a timer from a closed session is ignored", "steps": [
+      {"event": "start", "effects": ["prepare", "speak What would you like?"], "state": "getting-ready"},
+      {"event": "spoken", "effects": ["start online"], "state": "getting-ready"},
+      {"event": "listening", "effects": ["haptic", "chime"], "state": "listening"},
+      {"event": "failed busy", "effects": ["cancel-recognizer", "after 1000 restart"], "state": "getting-ready retrying"},
+      {"event": "cancel", "effects": ["cancel-recognizer", "stop-speaking", "release"], "state": "idle"},
+      {"event": "timer restart", "effects": [], "state": "idle"},
+      {"event": "cancel", "effects": [], "state": "idle"}
+    ]},
+    {"name": "an unavailable recogniser tries the other route once", "steps": [
+      {"event": "start", "effects": ["prepare", "speak What would you like?"], "state": "getting-ready"},
+      {"event": "spoken", "effects": ["start online"], "state": "getting-ready"},
+      {"event": "failed unavailable", "effects": ["cancel-recognizer", "after 300 restart"], "state": "getting-ready"},
+      {"event": "timer restart", "effects": ["start on-device"], "state": "getting-ready"},
+      {"event": "failed unavailable", "effects": ["cancel-recognizer", "speak I can't listen right now."], "state": "replied I can't listen right now."},
+      {"event": "spoken", "effects": ["after 2500 linger"], "state": "replied I can't listen right now."},
+      {"event": "timer linger", "effects": ["release"], "state": "idle"}
+    ]},
+    {"name": "starting offline begins on the device", "steps": [
+      {"event": "start woken on-device", "effects": ["prepare", "start on-device"], "state": "getting-ready"}
+    ]},
+    {"name": "a follow-up question listens again with its own chime", "steps": [
+      {"event": "start", "effects": ["prepare", "speak What would you like?"], "state": "getting-ready"},
+      {"event": "spoken", "effects": ["start online"], "state": "getting-ready"},
+      {"event": "listening", "effects": ["haptic", "chime"], "state": "listening"},
+      {"event": "final turn on home mode", "effects": ["handle turn on home mode"], "state": "working turn on home mode"},
+      {"event": "reply-listen Which Home mode?", "effects": ["speak Which Home mode?"], "state": "replied Which Home mode?"},
+      {"event": "spoken", "effects": ["start online"], "state": "getting-ready retrying"},
+      {"event": "listening", "effects": ["haptic", "chime"], "state": "listening retrying"},
+      {"event": "final the kitchen", "effects": ["handle the kitchen"], "state": "working the kitchen"}
+    ]},
+    {"name": "a reply can stay open until the user acts", "steps": [
+      {"event": "reply-open Allow the microphone in Settings", "effects": ["speak Allow the microphone in Settings"], "state": "replied Allow the microphone in Settings"},
+      {"event": "spoken", "effects": [], "state": "replied Allow the microphone in Settings"},
+      {"event": "cancel", "effects": ["cancel-recognizer", "stop-speaking", "release"], "state": "idle"}
+    ]},
+    {"name": "a new start during a reply stops the reply", "steps": [
+      {"event": "reply Done", "effects": ["speak Done"], "state": "replied Done"},
+      {"event": "start woken", "effects": ["prepare", "stop-speaking", "start online"], "state": "getting-ready"},
+      {"event": "start", "effects": [], "state": "getting-ready"}
+    ]}
+  ],
+  "failures": {
+    "error_no_match": "heard-nothing",
+    "error_speech_timeout": "heard-nothing",
+    "error_busy": "busy",
+    "error_client": "busy",
+    "error_recognizer_busy": "busy",
+    "error_request_cancelled": "busy",
+    "error_speech_recognizer_already_active": "busy",
+    "error_network": "unavailable",
+    "error_language_unavailable": "unavailable",
+    "something_new": "unavailable"
+  },
+  "tone_hint": [
+    {"commands": 0, "show": true},
+    {"commands": 2, "show": true},
+    {"commands": 3, "show": false},
+    {"commands": 40, "show": false}
+  ]
+}
