@@ -3,6 +3,11 @@
 //
 //	hearken parse "turn off the living room heater"
 //	hearken match --home examples/home.json "set the kitchen to away mode"
+//	hearken models fetch
+//	hearken transcribe --home examples/home.json command.wav
+//
+// transcribe needs the TinyASR library and a build with -tags tinyasr; see
+// scripts/build-tinyasr.sh.
 package main
 
 import (
@@ -17,7 +22,9 @@ import (
 
 const usage = `usage:
   hearken parse [--wake pattern] "what was said"
-  hearken match --home home.json [--wake pattern] "what was said"`
+  hearken match --home home.json [--wake pattern] "what was said"
+  hearken models fetch [dir]
+  hearken transcribe [--home home.json] [--models dir] [--wake pattern] recording.wav`
 
 func main() {
 	if err := run(os.Args[1:], os.Stdout); err != nil {
@@ -29,6 +36,12 @@ func main() {
 func run(args []string, out io.Writer) error {
 	if len(args) == 0 {
 		return fmt.Errorf("%s", usage)
+	}
+	switch args[0] {
+	case "models":
+		return fetchModels(args[1:], out)
+	case "transcribe":
+		return transcribeFile(args[1:], out)
 	}
 	flags := flag.NewFlagSet(args[0], flag.ContinueOnError)
 	wake := flags.String("wake", "", "wake phrase pattern to ignore (a regular expression)")
@@ -55,13 +68,9 @@ func run(args []string, out io.Writer) error {
 		if *homePath == "" {
 			return fmt.Errorf("match needs --home\n%s", usage)
 		}
-		raw, err := os.ReadFile(*homePath)
+		home, err := readHome(*homePath)
 		if err != nil {
 			return err
-		}
-		var home hearken.Home
-		if err := json.Unmarshal(raw, &home); err != nil {
-			return fmt.Errorf("%s: %w", *homePath, err)
 		}
 		return write(out, map[string]any{
 			"command": command,
@@ -70,6 +79,18 @@ func run(args []string, out io.Writer) error {
 	default:
 		return fmt.Errorf("unknown command %q\n%s", args[0], usage)
 	}
+}
+
+func readHome(path string) (hearken.Home, error) {
+	var home hearken.Home
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return home, err
+	}
+	if err := json.Unmarshal(raw, &home); err != nil {
+		return home, fmt.Errorf("%s: %w", path, err)
+	}
+	return home, nil
 }
 
 func describe(target hearken.Target) map[string]any {
