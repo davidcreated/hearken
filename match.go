@@ -59,14 +59,14 @@ func Match(spoken string, home Home, modesOnly bool) Target {
 	roomOnly := endsWithRoom.MatchString(wanted)
 	roomName := roomSuffix.ReplaceAllString(wanted, "")
 
-	exact := func(name string) bool { return Normalize(name) == wanted }
+	exact := func(name string) bool { return sameName(Normalize(name), wanted) }
 	partial := func(name string) bool {
 		candidate := Normalize(name)
 		return candidate != "" &&
 			(strings.Contains(candidate, wanted) || strings.Contains(wanted, candidate))
 	}
 	spaceExact := func(name string) bool {
-		return exact(name) || Normalize(name) == roomName
+		return exact(name) || sameName(Normalize(name), roomName)
 	}
 
 	if modesOnly {
@@ -145,7 +145,7 @@ func matchModes(modes []Mode, wanted string, exactMatch bool) []Target {
 	if exactMatch {
 		var byVoiceName []Target
 		for _, m := range saved {
-			if m.VoiceName != "" && Normalize(m.VoiceName) == wanted {
+			if m.VoiceName != "" && sameName(Normalize(m.VoiceName), wanted) {
 				byVoiceName = append(byVoiceName, ModeTarget{Mode: m})
 			}
 		}
@@ -160,7 +160,7 @@ func matchModes(modes []Mode, wanted string, exactMatch bool) []Target {
 			if candidate == "" {
 				continue
 			}
-			fits := candidate == wanted
+			fits := sameName(candidate, wanted)
 			if !exactMatch {
 				fits = strings.Contains(candidate, wanted) || strings.Contains(wanted, candidate)
 			}
@@ -171,6 +171,13 @@ func matchModes(modes []Mode, wanted string, exactMatch bool) []Target {
 		}
 	}
 	return tier
+}
+
+// sameName compares normalised names, ignoring where the spaces fall:
+// recognisers split and join words, so "Away" comes back as "a way" and
+// "Air Con" as "aircon".
+func sameName(a, b string) bool {
+	return a == b || strings.ReplaceAll(a, " ", "") == strings.ReplaceAll(b, " ", "")
 }
 
 func pick(spoken string, tier []Target) (Target, bool) {
