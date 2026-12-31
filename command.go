@@ -33,9 +33,10 @@ type Command struct {
 	Action Action `json:"action"`
 	Kind   Kind   `json:"kind"`
 	Target string `json:"target"`
-	// Space is the room a mode was asked for in ("set the kitchen to Away
-	// mode"), so only that room's modes are considered. Empty otherwise.
-	Space string `json:"space,omitempty"`
+	// Place is where a mode was asked for ("set the kitchen to Away mode",
+	// "Home mode everywhere"), so only those modes are considered. The zero
+	// value means anywhere.
+	Place ModePlace `json:"place,omitzero"`
 }
 
 // Parser reads spoken commands. The zero value has no wake phrase; use
@@ -82,13 +83,15 @@ var (
 		{regexp.MustCompile(`^(?:turn on|switch on|power on|power up|flip on|flick on|put on|start up|fire up|boot up|start|activate|enable) (.+)$`), TurnOn},
 		{regexp.MustCompile(`^(?:turn off|switch off|power off|power down|shut off|shut down|flip off|flick off|cut off|kill|stop|deactivate|disable) (.+)$`), TurnOff},
 	}
-	wantedForm   = regexp.MustCompile(`^(?:i want|i d like|i would like|i need|we want|we d like|we need) (.+) (on|off)$`)
-	bareForm     = regexp.MustCompile(`^(.+) (on|off)$`)
-	modeInSpace  = regexp.MustCompile(`^(?:set|put|switch|change|turn) (?:the )?(.+?) (?:to|in|into|on) (?:the )?(.+?) mode$`)
-	adjustForm   = regexp.MustCompile(`^(?:dim|brighten|darken|increase|decrease|raise|lower|adjust|bump|crank|turn up|turn down|turn (?:.+) (?:up|down)|set (?:.+) to|change (?:.+) to|turn (?:.+) (?:red|blue|green|yellow|white|purple|pink|orange|warm|cool)|make (?:it|the|my) ?(?:.*) (?:warmer|cooler|colder|hotter|brighter|darker|dimmer|louder|quieter))\b`)
-	owners       = regexp.MustCompile(`\b(?:my|our|the) `)
-	targetFiller = regexp.MustCompile(`^(?:all |every )?(?:the |my |our )?(?:devices |things |lights )?(?:in |at )?(?:the |my |our )?`)
-	everythingIn = regexp.MustCompile(`^everything (?:in |at )?(?:the )?`)
+	wantedForm     = regexp.MustCompile(`^(?:i want|i d like|i would like|i need|we want|we d like|we need) (.+) (on|off)$`)
+	bareForm       = regexp.MustCompile(`^(.+) (on|off)$`)
+	modeEverywhere = regexp.MustCompile(`^(.*\bmode)( on| off)? (everywhere|in all (?:the )?(?:spaces|rooms)|in every (?:space|room))( on| off)?$`)
+	modeInPlace    = regexp.MustCompile(`^(.*\bmode)( on| off)? (?:in|for|at|inside) (?:the )?(.+?)( on| off)?$`)
+	modeInSpace    = regexp.MustCompile(`^(?:set|put|switch|change|turn) (?:the )?(.+?) (?:to|in|into|on) (?:the )?(.+?) mode$`)
+	adjustForm     = regexp.MustCompile(`^(?:dim|brighten|darken|increase|decrease|raise|lower|adjust|bump|crank|turn up|turn down|turn (?:.+) (?:up|down)|set (?:.+) to|change (?:.+) to|turn (?:.+) (?:red|blue|green|yellow|white|purple|pink|orange|warm|cool)|make (?:it|the|my) ?(?:.*) (?:warmer|cooler|colder|hotter|brighter|darker|dimmer|louder|quieter))\b`)
+	owners         = regexp.MustCompile(`\b(?:my|our|the) `)
+	targetFiller   = regexp.MustCompile(`^(?:all |every )?(?:the |my |our )?(?:devices |things |lights )?(?:in |at )?(?:the |my |our )?`)
+	everythingIn   = regexp.MustCompile(`^everything (?:in |at )?(?:the )?`)
 )
 
 var everythingNames = map[string]bool{
@@ -125,6 +128,16 @@ func (p *Parser) Parse(spoken string) (Command, bool) {
 	if command, ok := p.parseModeInSpace(spoken); ok {
 		return command, true
 	}
+	rest, place, placed := p.placeAfterMode(spoken)
+	command, ok := p.parse(rest)
+	if !ok || !placed || command.Kind != ModeKind {
+		return command, ok
+	}
+	command.Place = place
+	return command, true
+}
+
+func (p *Parser) parse(spoken string) (Command, bool) {
 	text := Normalize(withoutWrappers(p.plainWords(spoken)))
 
 	if m := activateMode.FindStringSubmatch(text); m != nil {
@@ -178,7 +191,21 @@ func (p *Parser) parseModeInSpace(spoken string) (Command, bool) {
 	if space == "" || mode == "" {
 		return Command{}, false
 	}
-	return Command{Action: TurnOn, Kind: ModeKind, Target: mode, Space: space}, true
+	return Command{Action: TurnOn, Kind: ModeKind, Target: mode, Place: PlaceNamed(m[1])}, true
+}
+
+// placeAfterMode takes the place off "turn on Home mode in the kitchen",
+// "Home mode for General" or "Home mode everywhere" before the rest is
+// read, and before number words become digits, which would read "for" as 4.
+func (p *Parser) placeAfterMode(spoken string) (string, ModePlace, bool) {
+	words := p.plainWords(spoken)
+	if m := modeEverywhere.FindStringSubmatch(words); m != nil {
+		return m[1] + m[2] + m[4], ModePlace{Kind: EveryPlace}, true
+	}
+	if m := modeInPlace.FindStringSubmatch(words); m != nil {
+		return m[1] + m[2] + m[4], PlaceNamed(m[3]), true
+	}
+	return spoken, ModePlace{}, false
 }
 
 func (p *Parser) stripWake(text string) string {

@@ -29,6 +29,9 @@ type Mode struct {
 	Draft     bool   `json:"draft,omitempty"`
 	SpaceID   string `json:"spaceId,omitempty"`
 	SpaceName string `json:"spaceName,omitempty"`
+	// Active says the mode is on now. Turning a mode off only considers
+	// the ones that are on (see ChooseMode).
+	Active bool `json:"active,omitempty"`
 }
 
 // Home is everything a spoken name can refer to.

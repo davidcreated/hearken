@@ -117,15 +117,15 @@ func Match(spoken string, home Home, modesOnly bool) Target {
 	return NoMatch{Spoken: spoken}
 }
 
-// Resolve matches a parsed command to the home. A mode asked for in a space
-// ("set the kitchen to Away mode") is looked for among that space's modes.
+// Resolve matches a parsed command to the home. A mode asked for in a place
+// ("set the kitchen to Away mode") is looked for among that place's modes.
 func Resolve(command Command, home Home) Target {
 	switch command.Kind {
 	case Everything:
 		return EverythingTarget{Devices: home.Devices}
 	case ModeKind:
 		inSpace := home
-		inSpace.Modes = modesInSpace(home.Modes, command.Space)
+		inSpace.Modes = command.Place.Within(home.Modes)
 		return Match(command.Target, inSpace, true)
 	default:
 		return Match(command.Target, home, false)
@@ -171,31 +171,6 @@ func matchModes(modes []Mode, wanted string, exactMatch bool) []Target {
 		}
 	}
 	return tier
-}
-
-// modesInSpace keeps the modes of the named space: an exact space name
-// first, else one that contains or is contained in what was said.
-func modesInSpace(modes []Mode, space string) []Mode {
-	if space == "" {
-		return modes
-	}
-	var exact, partial []Mode
-	for _, m := range modes {
-		if m.SpaceName == "" {
-			continue
-		}
-		name := Normalize(m.SpaceName)
-		if name == space {
-			exact = append(exact, m)
-		}
-		if strings.Contains(name, space) || strings.Contains(space, name) {
-			partial = append(partial, m)
-		}
-	}
-	if len(exact) > 0 {
-		return exact
-	}
-	return partial
 }
 
 func pick(spoken string, tier []Target) (Target, bool) {

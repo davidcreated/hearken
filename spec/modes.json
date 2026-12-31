@@ -1,0 +1,61 @@
+{
+  "about": "Modes chosen by place, state and the last pick. places: words read as a place (PlaceNamed). choices: ChooseMode for what was said (the mode name, with any place words), an optional place and action (default on), over the listed modes (default: kitchen, general, lounge, bedroom), with active naming the modes that are on and remembered the mode picked last time. expect is one of chosen (with namePlace), chosenAll, question (ids in the order they are asked), alreadySet (with on) or notFound. answers: ParseModeAnswer to a question whose options were read in the order given.",
+  "modes": [
+    {"id": "kitchen", "name": "Home", "spaceId": "kitchen", "spaceName": "Kitchen"},
+    {"id": "general", "name": "Home"},
+    {"id": "lounge", "name": "Home", "spaceId": "lounge", "spaceName": "Lounge"},
+    {"id": "bedroom", "name": "Home", "spaceId": "bedroom", "spaceName": "Bedroom"},
+    {"id": "party", "name": "Party"},
+    {"id": "r2", "name": "Home", "spaceId": "r2", "spaceName": "Room 2"}
+  ],
+  "places": [
+    {"say": "general", "expect": {"kind": "general"}},
+    {"say": "the general one", "expect": {"kind": "general"}},
+    {"say": "everywhere", "expect": {"kind": "every"}},
+    {"say": "all the rooms", "expect": {"kind": "every"}},
+    {"say": "every space", "expect": {"kind": "every"}},
+    {"say": "both", "expect": {"kind": "every"}},
+    {"say": "the kitchen", "expect": {"kind": "space", "name": "kitchen"}},
+    {"say": "kitchen modes", "expect": {"kind": "space", "name": "kitchen"}},
+    {"say": "the bedroom space", "expect": {"kind": "space", "name": "bedroom"}},
+    {"say": "Space One", "expect": {"kind": "space", "name": "space 1"}}
+  ],
+  "choices": [
+    {"say": "home", "expect": {"question": ["general", "bedroom", "kitchen", "lounge"]}},
+    {"say": "home", "place": {"kind": "space", "name": "kitchen"}, "expect": {"chosen": "kitchen", "namePlace": true}},
+    {"say": "home", "place": {"kind": "general"}, "expect": {"chosen": "general", "namePlace": true}},
+    {"say": "kitchen home", "expect": {"chosen": "kitchen", "namePlace": true}},
+    {"say": "general home", "expect": {"chosen": "general", "namePlace": true}},
+    {"say": "home", "action": "off", "modes": ["general", "kitchen", "bedroom"], "active": ["kitchen"], "expect": {"chosen": "kitchen", "namePlace": true}},
+    {"say": "home", "modes": ["general", "kitchen", "bedroom"], "active": ["general", "kitchen"], "expect": {"chosen": "bedroom", "namePlace": true}},
+    {"say": "home", "action": "off", "expect": {"alreadySet": true, "on": false}},
+    {"say": "home", "remembered": "lounge", "expect": {"chosen": "lounge", "namePlace": true}},
+    {"say": "home", "modes": ["general", "kitchen", "bedroom"], "active": ["kitchen"], "remembered": "kitchen", "expect": {"question": ["general", "bedroom"]}},
+    {"say": "home", "place": {"kind": "every"}, "modes": ["general", "kitchen", "bedroom"], "active": ["general"], "expect": {"chosenAll": ["kitchen", "bedroom"]}},
+    {"say": "home", "place": {"kind": "every"}, "modes": ["general", "kitchen"], "active": ["general", "kitchen"], "expect": {"alreadySet": true, "on": true}},
+    {"say": "party", "modes": ["kitchen", "general", "lounge", "bedroom", "party"], "expect": {"chosen": "party", "namePlace": false}},
+    {"say": "home", "place": {"kind": "space", "name": "garage"}, "expect": {"notFound": true}},
+    {"say": "home", "action": "status", "modes": ["general", "kitchen"], "expect": {"question": ["general", "kitchen"]}},
+    {"say": "movie night", "expect": {"notFound": true}}
+  ],
+  "answers": {
+    "options": ["general", "bedroom", "kitchen", "r2"],
+    "cases": [
+      {"say": "kitchen", "expect": {"picked": ["kitchen"]}},
+      {"say": "the kitchen one", "expect": {"picked": ["kitchen"]}},
+      {"say": "General", "expect": {"picked": ["general"]}},
+      {"say": "the general one", "expect": {"picked": ["general"]}},
+      {"say": "the first one", "expect": {"picked": ["general"]}},
+      {"say": "second", "expect": {"picked": ["bedroom"]}},
+      {"say": "three", "expect": {"picked": ["kitchen"]}},
+      {"say": "last", "expect": {"picked": ["r2"]}},
+      {"say": "room 2", "expect": {"picked": ["r2"]}},
+      {"say": "two", "expect": {"picked": ["bedroom"]}},
+      {"say": "all of them", "expect": {"picked": ["general", "bedroom", "kitchen", "r2"]}},
+      {"say": "everywhere", "expect": {"picked": ["general", "bedroom", "kitchen", "r2"]}},
+      {"say": "never mind", "expect": {"cancelled": true}},
+      {"say": "the garage", "expect": {"unclear": true}},
+      {"say": "ninth", "expect": {"unclear": true}}
+    ]
+  }
+}
