@@ -1,0 +1,87 @@
+{
+  "about": "TinyASR events and transcripts. events: json is what push or finish returned; expect is every event read from it, in order, in the same shape with join written only when true. malformed must be rejected. transcripts run steps in order on a new transcript: add takes events in shorthand (commit <words>, replace <words>, partial <open words> | <tail words>, eou <at> <p>; a word starting with + joins the word before it), heard counts seconds of audio; each step counts heard first, then adds its events, then checks expect: text (the live caption), final (the final text) and ended where given.",
+  "events": [
+    {"json": "[{\"type\":\"commit\",\"words\":[{\"text\":\"Turn\",\"start\":0.52,\"end\":0.90},{\"text\":\"on\",\"start\":0.90,\"end\":1.10,\"join\":true}]},{\"type\":\"partial\",\"open\":[{\"text\":\"home\",\"start\":1.20,\"end\":1.50}],\"tail\":[{\"text\":\"mode...\",\"start\":1.50,\"end\":1.90}]},{\"type\":\"eou\",\"at\":3.10,\"p\":0.930},{\"type\":\"replace\",\"words\":[{\"text\":\"Turn on home mode.\",\"start\":0,\"end\":2}]}]",
+     "expect": [
+       {"type": "commit", "words": [{"text": "Turn", "start": 0.52, "end": 0.9}, {"text": "on", "start": 0.9, "end": 1.1, "join": true}]},
+       {"type": "partial", "open": [{"text": "home", "start": 1.2, "end": 1.5}], "tail": [{"text": "mode...", "start": 1.5, "end": 1.9}]},
+       {"type": "eou", "at": 3.1, "p": 0.93},
+       {"type": "replace", "words": [{"text": "Turn on home mode.", "start": 0, "end": 2}]}
+     ]},
+    {"json": "[]", "expect": []},
+    {"json": "[{\"type\":\"speaker\",\"id\":2},{\"type\":\"eou\",\"at\":1.00,\"p\":0.200}]", "expect": [{"type": "eou", "at": 1, "p": 0.2}]}
+  ],
+  "malformed": [
+    "[{\"type\":\"commit\"",
+    "{\"type\":\"commit\",\"words\":[]}",
+    "[{\"words\":[]}]",
+    "[{\"type\":\"commit\"}]",
+    "[{\"type\":\"partial\",\"open\":[]}]",
+    "[{\"type\":\"eou\",\"at\":1.0,\"p\":\"high\"}]",
+    "[{\"type\":\"commit\",\"words\":[{\"start\":0.1,\"end\":0.2}]}]",
+    "[\"commit\"]"
+  ],
+  "transcripts": [
+    {"name": "the caption is the committed words followed by the partial ones", "steps": [
+      {"add": ["commit Switch off", "partial the living | room"], "expect": {"text": "Switch off the living room"}}
+    ]},
+    {"name": "a new partial replaces the last one", "steps": [
+      {"add": ["partial turn of |"]},
+      {"add": ["partial turn off the |"], "expect": {"text": "turn off the"}}
+    ]},
+    {"name": "a commit drops the partial it made final", "steps": [
+      {"add": ["partial turn on |"]},
+      {"add": ["commit Turn on"], "expect": {"text": "Turn on"}}
+    ]},
+    {"name": "a replace swaps out everything committed", "steps": [
+      {"add": ["commit turn on home mode"]},
+      {"add": ["replace Turn on Home mode."], "expect": {"final": "Turn on Home mode."}}
+    ]},
+    {"name": "a joined word has no space before it", "steps": [
+      {"add": ["commit ok +ay go"], "expect": {"text": "okay go"}}
+    ]},
+    {"name": "the final text is the committed words", "steps": [
+      {"add": ["partial what is my |"]},
+      {"add": ["commit What is my energy usage today?"], "expect": {"final": "What is my energy usage today?"}}
+    ]},
+    {"name": "the final text falls back to the partial when nothing was committed", "steps": [
+      {"add": ["partial turn on |"], "expect": {"final": "turn on"}}
+    ]},
+    {"name": "a sure pause ends the turn", "steps": [
+      {"add": ["commit turn on home mode", "eou 1 0.93"], "expect": {"ended": true}}
+    ]},
+    {"name": "one half exactly is not sure", "steps": [
+      {"add": ["commit turn on", "eou 1 0.5"], "expect": {"ended": false}}
+    ]},
+    {"name": "just above one half is sure", "steps": [
+      {"add": ["commit turn on", "eou 1 0.501"], "expect": {"ended": true}}
+    ]},
+    {"name": "a pause mid-sentence keeps listening", "steps": [
+      {"add": ["partial switch off the |", "eou 1 0.12"], "expect": {"ended": false}}
+    ]},
+    {"name": "a pause before any words does not end the turn", "steps": [
+      {"add": ["eou 1 0.99"], "expect": {"ended": false}},
+      {"add": ["partial turn on |", "eou 1 0.99"], "expect": {"ended": true}}
+    ]},
+    {"name": "an unsure pause ends the turn after 2.5 s more audio", "steps": [
+      {"heard": 2, "add": ["partial turn on home mode |", "eou 2 0.49"]},
+      {"heard": 2.4, "expect": {"ended": false}},
+      {"heard": 0.1, "expect": {"ended": true}}
+    ]},
+    {"name": "new words after an unsure pause start the wait again", "steps": [
+      {"heard": 2, "add": ["partial turn on home mode |", "eou 2 0.49"]},
+      {"heard": 2, "add": ["partial turn on home mode now |"]},
+      {"heard": 1, "expect": {"ended": false}}
+    ]},
+    {"name": "words only re-punctuated in the silence do not keep it open", "steps": [
+      {"heard": 2, "add": ["partial turn on home mode |", "eou 2 0.49"]},
+      {"heard": 1, "add": ["partial Turn on home mode. |"]},
+      {"heard": 1.5, "expect": {"ended": true}}
+    ]},
+    {"name": "a second unsure answer does not restart the wait", "steps": [
+      {"heard": 2, "add": ["partial turn on home mode |", "eou 2 0.49"]},
+      {"add": ["eou 2.24 0.3"]},
+      {"heard": 2.5, "expect": {"ended": true}}
+    ]}
+  ]
+}

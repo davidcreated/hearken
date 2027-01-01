@@ -22,3 +22,31 @@ jobs:
         run: go vet ./...
       - name: test
         run: go test -race ./...
+
+  speech:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/cache@v4
+        with:
+          path: |
+            .tinyasr/lib
+            .tinyasr/models
+          key: tinyasr-${{ runner.os }}-${{ hashFiles('scripts/build-tinyasr.sh', 'tinyasr/pin.go') }}
+      - name: build TinyASR
+        run: |
+          if [ ! -f .tinyasr/lib/libtinyasr.so ]; then
+            rustup toolchain install stable --profile minimal
+            rustup default stable
+            scripts/build-tinyasr.sh
+          fi
+      - name: fetch models
+        run: go run ./cmd/hearken models fetch
+      - name: test
+        run: |
+          export CGO_LDFLAGS="-L$PWD/.tinyasr/lib -Wl,-rpath,$PWD/.tinyasr/lib"
+          go vet -tags tinyasr ./...
+          go test -race -tags tinyasr ./tinyasr/... ./cmd/...

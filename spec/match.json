@@ -1,6 +1,11 @@
 {
   "about": "Spoken names matched to a home. expect names what was chosen: device, space (with the devices in it), mode, ambiguous (the options' ids in order), everything, or none. Cases with command first parse the text (no wake phrase), then resolve it.",
   "homes": {
+    "split_words": {
+      "devices": [{"id": "aircon", "name": "Air Con"}, {"id": "kettle", "name": "Kettle"}],
+      "spaces": [],
+      "modes": [{"id": "away", "name": "Away"}, {"id": "workday", "name": "Workday"}]
+    },
     "flat": {
       "devices": [
         {"id": "1", "hardwareId": "D-1", "name": "Living Room Heater"},
@@ -93,6 +98,10 @@
     {"home": "space_modes", "command": true, "say": "put space b in home mode", "expect": {"mode": "b-home"}},
     {"home": "space_modes", "command": true, "say": "turn on home mode", "expect": {"ambiguous": ["home", "a-home", "b-home"]}},
     {"home": "space_modes", "command": true, "say": "turn off everything", "expect": {"everything": ["1"]}},
-    {"home": "space_modes", "command": true, "say": "turn off the lamp", "expect": {"device": "1"}}
+    {"home": "space_modes", "command": true, "say": "turn off the lamp", "expect": {"device": "1"}},
+    {"home": "split_words", "command": true, "say": "turn on a way mode", "expect": {"mode": "away"}},
+    {"home": "split_words", "command": true, "say": "turn on work day mode", "expect": {"mode": "workday"}},
+    {"home": "split_words", "say": "aircon", "expect": {"device": "aircon"}},
+    {"home": "split_words", "say": "air con", "expect": {"device": "aircon"}}
   ]
 }

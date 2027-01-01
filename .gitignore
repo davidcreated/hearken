@@ -9,3 +9,6 @@
 *.wav
 *.flac
 *.onnx
+
+# The TinyASR library, its source and models; see scripts/build-tinyasr.sh.
+/.tinyasr/
